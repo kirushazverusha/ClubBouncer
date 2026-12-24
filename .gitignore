@@ -1,0 +1,10 @@
+# Кэш и служебные файлы Godot 4
+.godot/
+addons/godot_whisper/models/
+addons/godot_whisper/bin/
+*.bin
+*.gguf
+*.dll
+*.so
+assets/music/*.mp3
+assets/music/*.wav

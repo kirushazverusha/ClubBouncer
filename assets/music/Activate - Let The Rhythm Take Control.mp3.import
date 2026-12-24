@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://5p87ebeppctn"
+path="res://.godot/imported/Activate - Let The Rhythm Take Control.mp3-f38d3d4bd4144f7b4c5c8e2f7d3e668d.mp3str"
+
+[deps]
+
+source_file="res://assets/music/Activate - Let The Rhythm Take Control.mp3"
+dest_files=["res://.godot/imported/Activate - Let The Rhythm Take Control.mp3-f38d3d4bd4144f7b4c5c8e2f7d3e668d.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

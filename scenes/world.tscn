@@ -1,0 +1,78 @@
+[gd_scene format=3 uid="uid://bfbju7abmip00"]
+
+[ext_resource type="Script" uid="uid://eexnr6p27hav" path="res://scripts/world.gd" id="1_k0juu"]
+[ext_resource type="PackedScene" uid="uid://b2rhgu50amx1f" path="res://scenes/player.tscn" id="1_nnsk1"]
+[ext_resource type="Script" uid="uid://j1povuw2kpml" path="res://addons/godot_whisper/capture_stream_to_text.gd" id="3_4wyf3"]
+[ext_resource type="Script" uid="uid://bred3tk74ntw3" path="res://scripts/club_environment.gd" id="4_k0juu"]
+[ext_resource type="Script" uid="uid://bxo02l53phj35" path="res://scripts/shift_manager.gd" id="5_qfnet"]
+[ext_resource type="Script" uid="uid://bj0ja6d7ym4ya" path="res://scripts/npc_spawner.gd" id="6_i7141"]
+
+[sub_resource type="WhisperResource" id="WhisperResource_k0juu"]
+file = "uid://cudg5yfc5boui"
+
+[sub_resource type="AudioStreamMicrophone" id="AudioStreamMicrophone_k0juu"]
+resource_local_to_scene = true
+
+[node name="World" type="Node3D" unique_id=593592606]
+script = ExtResource("1_k0juu")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1065159904]
+transform = Transform3D(1, 0, 0, 0, 0.70710677, 0.70710677, 0, -0.70710677, 0.70710677, 0, 0, 0)
+visible = false
+
+[node name="Player" parent="." unique_id=1307297699 instance=ExtResource("1_nnsk1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+
+[node name="CaptureStreamToText" type="SpeechToText" parent="." unique_id=1116310061]
+language = 5
+language_model = SubResource("WhisperResource_k0juu")
+script = ExtResource("3_4wyf3")
+metadata/_custom_type_script = "uid://j1povuw2kpml"
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1271483358]
+stream = SubResource("AudioStreamMicrophone_k0juu")
+autoplay = true
+bus = &"Record"
+
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1121982838]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8)
+
+[node name="SpawnPoint" type="Marker3D" parent="SpawnPoint" unique_id=364176280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8)
+
+[node name="SpawnPoint" type="Marker3D" parent="SpawnPoint/SpawnPoint" unique_id=865456066]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8)
+
+[node name="SpawnPoint" type="Marker3D" parent="SpawnPoint/SpawnPoint/SpawnPoint" unique_id=1599145460]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8)
+
+[node name="SpawnPoint" type="Marker3D" parent="SpawnPoint/SpawnPoint/SpawnPoint/SpawnPoint" unique_id=1248868837]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -8)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1771156593]
+
+[node name="RuleLabel" type="Label" parent="CanvasLayer" unique_id=71004476]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 60.0
+offset_bottom = 60.0
+theme_override_font_sizes/font_size = 24
+
+[node name="MoneyLabel" type="Label" parent="CanvasLayer" unique_id=1191082869]
+offset_left = 20.0
+offset_top = 65.0
+offset_right = 21.0
+offset_bottom = 104.0
+theme_override_font_sizes/font_size = 28
+
+[node name="ClubEntrance" type="Marker3D" parent="." unique_id=1577279330]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 7)
+
+[node name="ClubEnvironment" type="Node3D" parent="." unique_id=1299562470]
+script = ExtResource("4_k0juu")
+
+[node name="ShiftManager" type="Node" parent="." unique_id=1756669177]
+script = ExtResource("5_qfnet")
+
+[node name="NpcSpawner" type="Node" parent="." unique_id=1683874144]
+script = ExtResource("6_i7141")

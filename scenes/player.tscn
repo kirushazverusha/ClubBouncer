@@ -1,0 +1,59 @@
+[gd_scene format=3 uid="uid://b2rhgu50amx1f"]
+
+[ext_resource type="Script" uid="uid://buwo1ep87bdxo" path="res://scripts/player.gd" id="1_3vyb7"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_e5uuo"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_71j4m"]
+size = Vector3(0.6, 0.15, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qfnet"]
+albedo_color = Color(0.043137256, 0, 0.003921569, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_4wyf3"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k0juu"]
+albedo_color = Color(0.015686275, 0, 0, 1)
+
+[node name="Player" type="CharacterBody3D" unique_id=1307297699]
+script = ExtResource("1_3vyb7")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=720783238]
+shape = SubResource("CapsuleShape3D_e5uuo")
+
+[node name="Head" type="Node3D" parent="." unique_id=367613951]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head" unique_id=717315050]
+
+[node name="RayCast3D" type="RayCast3D" parent="Head" unique_id=1623640391]
+target_position = Vector3(0, 0, -3)
+
+[node name="HoldPoint" type="Marker3D" parent="Head" unique_id=1187643182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Head" unique_id=821255809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.05)
+visible = false
+mesh = SubResource("BoxMesh_71j4m")
+surface_material_override/0 = SubResource("StandardMaterial3D_qfnet")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1027837922]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -3.0
+offset_top = -3.0
+offset_right = 3.0
+offset_bottom = 3.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1704011025]
+mesh = SubResource("CapsuleMesh_4wyf3")
+surface_material_override/0 = SubResource("StandardMaterial3D_k0juu")
