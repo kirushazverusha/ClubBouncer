@@ -6,27 +6,27 @@ var _target_rot_y: float = 0.0
 var _bolt_mat: StandardMaterial3D
 
 func _ready() -> void:
-	var col := CollisionShape3D.new()
+	var col: CollisionShape3D = CollisionShape3D.new()
 	col.position = Vector3(0.575, 1.125, 0)
-	var shape := BoxShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = Vector3(1.15, 2.25, 0.1)
 	col.shape = shape
 	add_child(col)
 
-	var mesh := MeshInstance3D.new()
+	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.position = Vector3(0.575, 1.125, 0)
-	var box := BoxMesh.new()
+	var box: BoxMesh = BoxMesh.new()
 	box.size = Vector3(1.15, 2.25, 0.1)
 	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = Color(0.24, 0.14, 0.11)
 	mat.roughness = 0.7
 	mesh.material_override = mat
 	add_child(mesh)
 
-	var bolt_mesh := MeshInstance3D.new()
+	var bolt_mesh: MeshInstance3D = MeshInstance3D.new()
 	bolt_mesh.position = Vector3(0.95, 1.15, 0)
-	var bolt_box := BoxMesh.new()
+	var bolt_box: BoxMesh = BoxMesh.new()
 	bolt_box.size = Vector3(0.16, 0.07, 0.14)
 	bolt_mesh.mesh = bolt_box
 	_bolt_mat = StandardMaterial3D.new()
@@ -35,7 +35,7 @@ func _ready() -> void:
 	add_child(bolt_mesh)
 
 func _physics_process(delta: float) -> void:
-	rotation.y = lerp(rotation.y, _target_rot_y, delta * 10.0)
+	rotation.y = lerpf(rotation.y, _target_rot_y, minf(delta * 10.0, 1.0))
 
 func open() -> void:
 	if not is_bolted and not is_open:

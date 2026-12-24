@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/archetype_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+rule_name = "ЖЁЛТЫХ (Мажоров)"
+aggression = 0.3
+pitch = 1.15
+rate = 0.85
+greetings = PackedStringArray("Пусти, я башляю","Я по списку, алло","У меня VIP-карта, этого хватит","Знаешь, кто мой папа?","Я этот клуб куплю, клоун")
+angry_lines = PackedStringArray("Да я этот клуб куплю, клоун!","Ты уволен, понял?!","Я тебя из-под земли достану!","Мой папа тебе устроит!","Да ты знаешь, с кем говоришь?!")
+leave_lines = PackedStringArray("Фу, быдло, поехали в другое место","Я вам ещё припомню!","Сервис — дно, пишу отзыв","Поехали, тут нищеброды")
+passport_lines = PackedStringArray("У меня VIP-карта, этого хватит","Паспорт? Я и есть паспорт","Мне 30, алло","Права забыл, но я плачу наличными","У меня водительские права есть, прокатит?")

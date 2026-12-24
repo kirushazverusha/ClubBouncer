@@ -4,7 +4,7 @@ var is_gate_open: bool = false
 var _target_rot_x: float = 0.0
 
 func _physics_process(delta: float) -> void:
-	rotation.x = lerp(rotation.x, _target_rot_x, delta * 12.0)
+	rotation.x = lerpf(rotation.x, _target_rot_x, minf(delta * 12.0, 1.0))
 
 func interact() -> void:
 	is_gate_open = not is_gate_open

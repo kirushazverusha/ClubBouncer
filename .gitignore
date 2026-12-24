@@ -8,3 +8,7 @@ addons/godot_whisper/bin/
 *.so
 assets/music/*.mp3
 assets/music/*.wav
+assets/music/*.ogg
+assets/music/*.mp3.import
+assets/music/*.wav.import
+assets/music/*.ogg.import

@@ -1,8 +1,11 @@
 extends CharacterBody3D
 
-const SPEED = 5.0
-const JUMP_VELOCITY = 4.5
-const MOUSE_SENS = 0.002
+const Authority = preload("res://scripts/game_authority.gd")
+@onready var commands: Authority = $"../GameAuthority"
+
+const SPEED: float = 5.0
+const JUMP_VELOCITY: float = 4.5
+const MOUSE_SENS: float = 0.002
 
 @onready var head: Node3D = $Head
 @onready var ray: RayCast3D = $Head/RayCast3D
@@ -14,44 +17,51 @@ var _waiting_e_release: bool = false
 var _e_prev: bool = false
 var _r_prev: bool = false
 var _f_prev: bool = false
-var frisk_label: Label
-var prompt_label: Label
-var pause_panel: PanelContainer
-var music_slider: HSlider
-var sfx_slider: HSlider
-
+const Item = preload("res://scripts/item_data.gd")
+const Hud: GDScript = preload("res://scripts/player_hud.gd")
+var hud: Hud
+var _frisk_target: Object
 
 func _ready() -> void:
+	if not is_multiplayer_authority():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	hud = Hud.new()
 	add_to_group("player")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	collision_mask |= 4
 	ray.target_position = Vector3(0, 0, -4.5)
 	ray.collision_mask |= 8
-	var canvas := CanvasLayer.new()
-	add_child(canvas)
-	frisk_label = Label.new()
-	frisk_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	frisk_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	frisk_label.position.y -= 60
-	frisk_label.add_theme_font_size_override("font_size", 24)
-	frisk_label.visible = false
-	canvas.add_child(frisk_label)
-	prompt_label = Label.new()
-	prompt_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	prompt_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	prompt_label.position.y += 30
-	prompt_label.add_theme_font_size_override("font_size", 18)
-	prompt_label.visible = false
-	canvas.add_child(prompt_label)
+	add_child(hud)
+	hud.modal_opened.connect(_cancel_interactions)
 	_setup_mirror_body()
-	_setup_audio_buses()
-	_build_pause_menu(canvas)
-	_load_audio_settings()
 
+func _release() -> void:
+	if is_instance_valid(held_body):
+		commands.release(held_body)
+	held_body = null
+
+func _cancel_interactions() -> void:
+	_release()
+	_frisk_target = null
+	frisk_progress = 0.0
+	_waiting_e_release = true
+	_e_prev = true
+	_r_prev = true
+	_f_prev = true
+	hud.frisk_label.hide()
+	hud.prompt_label.hide()
+
+func can_interact() -> bool:
+	return is_multiplayer_authority() and is_instance_valid(hud) and not hud.blocked() and not is_instance_valid(held_body) and not hud.frisk_label.visible
+
+func open_passport_ui(npc: Node3D, data: Dictionary) -> void:
+	if can_interact():
+		hud.open_passport_ui(npc, data)
 
 func _process(_delta: float) -> void:
-	if frisk_progress != 0.0 or pause_panel.visible:
-		prompt_label.visible = false
+	if not can_interact():
+		hud.prompt_label.visible = false
 		return
 	var hit: Object = ray.get_collider()
 	var src: Object = _with_method(hit, "get_prompt")
@@ -59,54 +69,46 @@ func _process(_delta: float) -> void:
 		var txt: String = src.get_prompt()
 		if _with_method(hit, "force_pass") != null:
 			txt += "\n[F] Пропустить (тест)"
-		prompt_label.text = txt
-		prompt_label.visible = true
+		if _with_method(hit, "request_passport") != null:
+			txt += "\n[Q] Попросить паспорт"
+		hud.prompt_label.text = txt
+		hud.prompt_label.visible = true
 	elif _with_method(hit, "force_pass") != null:
-		prompt_label.text = "[F] Пропустить (тест)"
-		prompt_label.visible = true
+		hud.prompt_label.text = "[F] Пропустить (тест)"
+		hud.prompt_label.visible = true
 	else:
-		prompt_label.visible = false
+		hud.prompt_label.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_toggle_pause_menu()
+	if hud.blocked():
 		return
-	if pause_panel.visible:
+	if event.is_action_pressed("passport") and can_interact():
+		var npc: Object = _with_method(ray.get_collider(), "request_passport")
+		if npc != null:
+			commands.submit(Authority.Action.PASSPORT, npc)
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENS)
 		head.rotate_x(-event.relative.y * MOUSE_SENS)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85), deg_to_rad(85))
-	elif event is InputEventMouseButton:
-		match event.button_index:
-			MOUSE_BUTTON_LEFT:
-				if event.pressed and held_body == null and ray.is_colliding():
-					var col: Object = ray.get_collider()
-					if col is RigidBody3D:
-						held_body = col
-						if "is_grabbed" in held_body:
-							held_body.is_grabbed = true
-				elif not event.pressed:
-					if held_body != null and "is_grabbed" in held_body:
-						held_body.is_grabbed = false
-					held_body = null
-			MOUSE_BUTTON_RIGHT:
-				if event.pressed and held_body != null:
-					if "is_grabbed" in held_body:
-						held_body.is_grabbed = false
-					if held_body.has_method("stun"):
-						held_body.stun(3.0)
-					held_body.linear_velocity = -head.global_transform.basis.z * 22.0
-					held_body = null
+	elif event.is_action_pressed("grab") and can_interact():
+		var col: Object = ray.get_collider()
+		if is_instance_valid(col) and col is RigidBody3D and commands.grab(col):
+			held_body = col
+	elif event.is_action_released("grab"):
+		_release()
+	elif event.is_action_pressed("throw_body") and is_instance_valid(held_body) and not held_body.is_queued_for_deletion():
+		commands.release(held_body, -head.global_transform.basis.z * 22.0)
+		held_body = null
 
 
 func _with_method(target: Object, method: String) -> Object:
-	if target != null and target.has_method(method):
-		return target
+	if not is_instance_valid(target) or target.is_queued_for_deletion():
+		return null
 	var node: Node = target as Node
-	for _i in 3:
-		if node == null:
+	for _i: int in 3:
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
 			break
 		if node.has_method(method):
 			return node
@@ -115,84 +117,38 @@ func _with_method(target: Object, method: String) -> Object:
 
 
 func _physics_process(delta: float) -> void:
-	if held_body != null:
-		held_body.linear_velocity = (hold_point.global_position - held_body.global_position) * 15.0
-
-	if pause_panel.visible:
+	if hud.blocked():
 		return
-
-	var aim: Object = ray.get_collider()
-	var e_now := Input.is_physical_key_pressed(KEY_E)
-	if e_now and not _e_prev:
-		var door: Object = _with_method(aim, "interact")
-		if door != null:
-			door.interact()
-	_e_prev = e_now
-	var r_now := Input.is_physical_key_pressed(KEY_R)
-	if r_now and not _r_prev:
-		var bolt: Object = _with_method(aim, "toggle_bolt")
-		if bolt != null:
-			bolt.toggle_bolt()
-	_r_prev = r_now
-	var f_now: bool = Input.is_physical_key_pressed(KEY_F)
-	if f_now and not _f_prev:
-		var npc_target: Object = _with_method(aim, "force_pass")
-		if npc_target != null:
-			npc_target.force_pass()
-	_f_prev = f_now
-
-	if _waiting_e_release:
-		if not Input.is_physical_key_pressed(KEY_E):
-			_waiting_e_release = false
-	elif Input.is_physical_key_pressed(KEY_E):
-		var hit: Object = aim
-		if hit != null and hit.has_method("complete_frisk"):
-			if "is_frisked" in hit and hit.is_frisked:
-				var txt := "Уже обыскан!"
-				var item: Dictionary = ClubData.ITEMS.get(hit.item_id, {})
-				if item.get("illegal", false):
-					txt += " (" + item["name"] + ")"
-				frisk_label.text = txt
-				frisk_label.visible = true
-				frisk_progress = 0.0
-			else:
-				frisk_progress += delta
-				if frisk_progress >= 1.5:
-					hit.complete_frisk()
-					frisk_progress = 0.0
-					_waiting_e_release = true
-					frisk_label.visible = false
-				else:
-					frisk_label.text = "Шмонаем... " + str(int(frisk_progress / 1.5 * 100)) + "%"
-					frisk_label.visible = true
+	if is_instance_valid(held_body) and not held_body.is_queued_for_deletion():
+		if Input.is_action_pressed("grab"):
+			commands.pull(held_body, hold_point.global_position)
+			_waiting_e_release = true
 		else:
-			frisk_progress = 0.0
-			frisk_label.visible = false
+			_release()
 	else:
-		frisk_progress = 0.0
-		frisk_label.visible = false
-
+		held_body = null
+	_update_interactions(delta)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	if Input.is_action_just_pressed("ui_accept") and is_on_floor():
+	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = JUMP_VELOCITY
 
-	var dir_x := 0.0
-	var dir_y := 0.0
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("ui_up"):
+	var dir_x: float = 0.0
+	var dir_y: float = 0.0
+	if Input.is_action_pressed("move_forward"):
 		dir_y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"):
+	if Input.is_action_pressed("move_back"):
 		dir_y += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_action_pressed("ui_left"):
+	if Input.is_action_pressed("move_left"):
 		dir_x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_action_pressed("ui_right"):
+	if Input.is_action_pressed("move_right"):
 		dir_x += 1.0
-	var input_dir := Vector2(dir_x, dir_y).limit_length(1.0)
-	var spd := SPEED
-	if Input.is_physical_key_pressed(KEY_SHIFT):
+	var input_dir: Vector2 = Vector2(dir_x, dir_y).limit_length(1.0)
+	var spd: float = SPEED
+	if Input.is_action_pressed("run"):
 		spd = 8.5
-	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	var direction: Vector3 = (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	if direction:
 		velocity.x = direction.x * spd
 		velocity.z = direction.z * spd
@@ -226,103 +182,60 @@ func _setup_mirror_body() -> void:
 	add_child(body_mesh)
 
 
-func _setup_audio_buses() -> void:
-	if AudioServer.get_bus_index("Music") == -1:
-		AudioServer.add_bus()
-		AudioServer.set_bus_name(AudioServer.get_bus_count() - 1, "Music")
-	if AudioServer.get_bus_index("SFX") == -1:
-		AudioServer.add_bus()
-		AudioServer.set_bus_name(AudioServer.get_bus_count() - 1, "SFX")
+func _update_interactions(delta: float) -> void:
+	var aim: Object = ray.get_collider()
+	if is_instance_valid(held_body) or not is_instance_valid(aim) or aim.is_queued_for_deletion():
+		aim = null
+	if not is_instance_valid(_frisk_target) or aim != _frisk_target:
+		frisk_progress = 0.0
+		hud.frisk_label.hide()
+		_frisk_target = aim
+	var e_now: bool = Input.is_action_pressed("interact")
+	if not _waiting_e_release and e_now and not _e_prev:
+		var door: Object = _with_method(aim, "interact")
+		if door != null:
+			commands.submit(Authority.Action.INTERACT, door)
+	_e_prev = e_now
+	var r_now: bool = Input.is_action_pressed("bolt")
+	if not e_now and r_now and not _r_prev:
+		var bolt: Object = _with_method(aim, "toggle_bolt")
+		if bolt != null:
+			commands.submit(Authority.Action.BOLT, bolt)
+	_r_prev = r_now
+	var f_now: bool = Input.is_action_pressed("force_pass")
+	if not e_now and not r_now and f_now and not _f_prev:
+		var npc_target: Object = _with_method(aim, "force_pass")
+		if npc_target != null:
+			commands.submit(Authority.Action.PASS, npc_target)
+	_f_prev = f_now
 
-
-func _build_pause_menu(canvas: CanvasLayer) -> void:
-	pause_panel = PanelContainer.new()
-	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	pause_panel.custom_minimum_size = Vector2(360, 220)
-	pause_panel.visible = false
-	canvas.add_child(pause_panel)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	pause_panel.add_child(margin)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
-	margin.add_child(vbox)
-
-	var title: Label = Label.new()
-	title.text = "НАСТРОЙКИ — КЛУБ «УБОЙНЫЙ»"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	vbox.add_child(title)
-
-	var music_lbl: Label = Label.new()
-	music_lbl.text = "Громкость музыки:"
-	vbox.add_child(music_lbl)
-
-	music_slider = HSlider.new()
-	music_slider.min_value = 0.0
-	music_slider.max_value = 1.0
-	music_slider.step = 0.02
-	music_slider.value = 0.7
-	music_slider.value_changed.connect(_on_music_volume_changed)
-	vbox.add_child(music_slider)
-
-	var sfx_lbl: Label = Label.new()
-	sfx_lbl.text = "Громкость звуков:"
-	vbox.add_child(sfx_lbl)
-
-	sfx_slider = HSlider.new()
-	sfx_slider.min_value = 0.0
-	sfx_slider.max_value = 1.0
-	sfx_slider.step = 0.02
-	sfx_slider.value = 1.0
-	sfx_slider.value_changed.connect(_on_sfx_volume_changed)
-	vbox.add_child(sfx_slider)
-
-	var resume_btn: Button = Button.new()
-	resume_btn.text = "Продолжить [ESC]"
-	resume_btn.pressed.connect(_toggle_pause_menu)
-	vbox.add_child(resume_btn)
-
-
-func _toggle_pause_menu() -> void:
-	var show_menu: bool = not pause_panel.visible
-	pause_panel.visible = show_menu
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if show_menu else Input.MOUSE_MODE_CAPTURED
-
-
-func _on_music_volume_changed(val: float) -> void:
-	var idx: int = AudioServer.get_bus_index("Music")
-	if idx != -1:
-		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(val, 0.0001)))
-		AudioServer.set_bus_mute(idx, val <= 0.01)
-	_save_audio_settings()
-
-
-func _on_sfx_volume_changed(val: float) -> void:
-	var sfx_idx: int = AudioServer.get_bus_index("SFX")
-	var db: float = linear_to_db(maxf(val, 0.0001))
-	if sfx_idx != -1:
-		AudioServer.set_bus_volume_db(sfx_idx, db)
-		AudioServer.set_bus_mute(sfx_idx, val <= 0.01)
-	_save_audio_settings()
-
-
-func _save_audio_settings() -> void:
-	var cfg: ConfigFile = ConfigFile.new()
-	cfg.set_value("audio", "music", music_slider.value)
-	cfg.set_value("audio", "sfx", sfx_slider.value)
-	cfg.save("user://settings.cfg")
-
-
-func _load_audio_settings() -> void:
-	var cfg: ConfigFile = ConfigFile.new()
-	if cfg.load("user://settings.cfg") == OK:
-		music_slider.value = float(cfg.get_value("audio", "music", 0.7))
-		sfx_slider.value = float(cfg.get_value("audio", "sfx", 1.0))
-	_on_music_volume_changed(music_slider.value)
-	_on_sfx_volume_changed(sfx_slider.value)
+	if _waiting_e_release:
+		if not Input.is_action_pressed("interact"):
+			_waiting_e_release = false
+	elif Input.is_action_pressed("interact"):
+		var hit: Object = aim
+		if hit != null and hit.has_method("complete_frisk"):
+			if "is_frisked" in hit and hit.is_frisked:
+				var txt: String = "Уже обыскан!"
+				var item: Item = ClubData.ITEMS.get(hit.item_id)
+				if item != null and item.illegal:
+					txt += " (" + item.display_name + ")"
+				hud.frisk_label.text = txt
+				hud.frisk_label.visible = true
+				frisk_progress = 0.0
+			else:
+				frisk_progress += delta
+				if frisk_progress >= 1.5:
+					commands.submit(Authority.Action.FRISK, hit)
+					frisk_progress = 0.0
+					_waiting_e_release = true
+					hud.frisk_label.visible = false
+				else:
+					hud.frisk_label.text = "Шмонаем... " + str(int(frisk_progress / 1.5 * 100)) + "%"
+					hud.frisk_label.visible = true
+		else:
+			frisk_progress = 0.0
+			hud.frisk_label.visible = false
+	else:
+		frisk_progress = 0.0
+		hud.frisk_label.visible = false

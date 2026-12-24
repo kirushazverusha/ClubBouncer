@@ -7,6 +7,11 @@
 [ext_resource type="Script" uid="uid://bxo02l53phj35" path="res://scripts/shift_manager.gd" id="5_qfnet"]
 [ext_resource type="Script" uid="uid://bj0ja6d7ym4ya" path="res://scripts/npc_spawner.gd" id="6_i7141"]
 
+[ext_resource type="Script" path="res://scripts/game_authority.gd" id="game_authority"]
+[ext_resource type="Script" path="res://scripts/queue_manager.gd" id="queue_manager"]
+
+[ext_resource type="Script" path="res://scripts/voice_manager.gd" id="voice_manager"]
+
 [sub_resource type="WhisperResource" id="WhisperResource_k0juu"]
 file = "uid://cudg5yfc5boui"
 
@@ -76,3 +81,12 @@ script = ExtResource("5_qfnet")
 
 [node name="NpcSpawner" type="Node" parent="." unique_id=1683874144]
 script = ExtResource("6_i7141")
+
+[node name="QueueManager" type="Node" parent="."]
+script = ExtResource("queue_manager")
+
+[node name="VoiceManager" type="Node" parent="."]
+script = ExtResource("voice_manager")
+
+[node name="GameAuthority" type="Node" parent="."]
+script = ExtResource("game_authority")

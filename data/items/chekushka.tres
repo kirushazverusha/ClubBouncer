@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Чекушка палёнки"
+illegal = true
+bribe = 300
+excuse = "Это лекарство, у меня простуда, мамой клянусь"

@@ -2,18 +2,71 @@ extends Node
 
 signal npc_spawned(npc: Node3D)
 
-const NPC_SCENE = preload("res://scenes/npc.tscn")
+const NPC_SCENE: PackedScene = preload("res://scenes/npc.tscn")
 
-var queue_npcs: Array[Node3D] = []
+const QueueManager = preload("res://scripts/queue_manager.gd")
+@onready var line: QueueManager = $"../QueueManager"
+var _closed: bool = false
 var _spawn_timer: float = 0.0
 var _toilet_timer: float = 0.0
+var _photo_vp: SubViewport = null
+var _photo_cam: Camera3D = null
 
 func _ready() -> void:
-	call_deferred("_spawn_npc")
+	_photo_vp = SubViewport.new()
+	_photo_vp.size = Vector2i(140, 170)
+	_photo_vp.transparent_bg = true
+	_photo_vp.own_world_3d = false
+	_photo_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_photo_vp)
+	_photo_cam = Camera3D.new()
+	_photo_cam.fov = 30.0
+	_photo_cam.far = 1.35
+	_photo_vp.add_child(_photo_cam)
+	if is_multiplayer_authority():
+		call_deferred("_spawn_npc")
+	else:
+		set_process(false)
+
+func _active(node: Node) -> bool:
+	return is_instance_valid(node) and not node.is_queued_for_deletion() and node.is_inside_tree()
+
+func _capture_photo(target_npc: Node3D, is_fake: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# Кадр паузы: новая 3D-модель должна обновить трансформацию в мире
+	await get_tree().process_frame
+	if not _active(self) or not _active(target_npc) or not _active(_photo_vp) or not _active(_photo_cam):
+		return
+	var subject: Node3D = target_npc
+	if is_fake:
+		var others: Array[Node3D] = []
+		for n: Node in get_tree().get_nodes_in_group("npc"):
+			if _active(n) and n != target_npc and n is Node3D:
+				others.append(n)
+		if not others.is_empty():
+			subject = others[randi() % others.size()]
+	var visual: Node3D = subject.get_node_or_null("VisualModel") as Node3D
+	if visual == null:
+		visual = subject
+	var head_pos: Vector3 = visual.global_position + Vector3(0.0, 1.58, 0.0)
+	var forward: Vector3 = visual.global_transform.basis.z.normalized()
+	_photo_cam.global_position = head_pos + forward * 0.85
+	_photo_cam.look_at(head_pos, Vector3.UP)
+	_photo_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	if not _active(self) or not _active(target_npc) or not _active(subject) or not _active(_photo_vp):
+		return
+	var img: Image = _photo_vp.get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	if is_fake and subject == target_npc:
+		img.rotate_180()
+	target_npc.passport_data["photo_tex"] = ImageTexture.create_from_image(img)
 
 func _process(delta: float) -> void:
 	_spawn_timer += delta
-	if _spawn_timer >= 7.0 and queue_npcs.size() < 4:
+	if _spawn_timer >= 7.0 and line.available():
 		_spawn_npc()
 	_toilet_timer += delta
 	if _toilet_timer >= 25.0:
@@ -23,15 +76,15 @@ func _process(delta: float) -> void:
 func _send_to_toilet() -> void:
 	# Сначала гость, потом кабинка под его пол: девушки — только Ж, мужчины — только М
 	var candidate: Node3D = null
-	for node in get_parent().get_children():
-		if is_instance_valid(node) and node.has_method("go_to_toilet") and not node.in_toilet and node.state == node.State.DANCING:
+	for node: Node in get_parent().get_children():
+		if node is Node3D and _active(node) and node.has_method("go_to_toilet") and not node.is_grabbed and node.stun_timer <= 0.0 and not node.in_toilet and node.state == node.State.DANCING:
 			candidate = node
 			break
 	if candidate == null:
 		return
-	var free_stall: Node = null
-	for s in get_tree().get_nodes_in_group("toilet_stall"):
-		if not s.is_occupied and (s.get_stall_pos().z < 6.5) == candidate.is_female:
+	var free_stall: Node3D = null
+	for s: Node in get_tree().get_nodes_in_group("toilet_stall"):
+		if _active(s) and s is Node3D and not s.is_occupied and (s.get_stall_pos().z < 6.5) == candidate.is_female:
 			free_stall = s
 			break
 	if free_stall == null:
@@ -41,57 +94,18 @@ func _send_to_toilet() -> void:
 	print("[SPAWN] Гость отправлен в туалет")
 
 func _spawn_npc() -> void:
+	if not is_multiplayer_authority() or _closed or not _active(self) or not line.available():
+		return
 	var npc: Node3D = NPC_SCENE.instantiate()
 	get_parent().add_child(npc)
 	npc.global_position = Vector3(3.2, 1.5, -16.0)
 	_spawn_timer = 0.0
-	npc.left_queue.connect(_on_left_queue)
-	queue_npcs.append(npc)
-	print("[SPAWN] Новый гость на улице, всего в очереди: ", queue_npcs.size())
-	_update_queue_positions()
+	line.enqueue(npc)
+	if npc.passport_data.get("has_passport", false):
+		_capture_photo(npc, npc.passport_data.get("fake_photo", false))
 	npc_spawned.emit(npc)
 
-func _update_queue_positions() -> void:
-	for i in queue_npcs.size():
-		var npc: Node3D = queue_npcs[i]
-		if "is_inside_vestibule" in npc and npc.is_inside_vestibule:
-			continue
-		npc.queue_target = Vector3(3.2, 1, -5.8 - i * 1.6)
-
-func _on_left_queue(npc: Node3D) -> void:
-	queue_npcs.erase(npc)
-	_update_queue_positions()
-
-func get_free_tambour_slot() -> Vector3:
-	# Левая панель занята любым гостем в тамбуре (TAMBOUR или is_inside_vestibule) — идём на правую
-	for node in get_parent().get_children():
-		if is_instance_valid(node) and "tambour_slot" in node and (node.state == node.State.TAMBOUR or node.is_inside_vestibule):
-			if node.tambour_slot.x < 0.0:
-				return Vector3(0.85, 1.0, -1.0)
-	return Vector3(-0.85, 1.0, -1.0)
-
-func count_tambour_npcs() -> int:
-	# Считаем и тех, кто ещё идёт с улицы в тамбур (state TAMBOUR), иначе пропускает лишних
-	var count := 0
-	for node in get_parent().get_children():
-		if is_instance_valid(node) and "tambour_slot" in node and (node.state == node.State.TAMBOUR or (node.is_inside_vestibule and node.state != 3 and node.state != 4)):
-			count += 1
-	return count
-
-func get_target_npc(ray: RayCast3D) -> Node3D:
-	var hit: Object = ray.get_collider()
-	if hit != null and hit.has_method("react_to_voice"):
-		return hit as Node3D
-
-	var player: Node3D = get_parent().get_node_or_null("Player")
-	var pz: float = player.global_position.z if player != null else -1.0
-
-	if pz >= -4.0 and pz <= 2.0:
-		for node in get_parent().get_children():
-			if is_instance_valid(node) and "is_inside_vestibule" in node and node.is_inside_vestibule and node.state != 3 and node.state != 4:
-				return node as Node3D
-		return null
-
-	if pz < -4.0 and not queue_npcs.is_empty() and is_instance_valid(queue_npcs[0]):
-		return queue_npcs[0]
-	return null
+func stop_spawning() -> void:
+	_closed = true
+	set_process(false)
+	line.close()

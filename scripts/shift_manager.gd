@@ -1,5 +1,8 @@
 extends Node
 
+signal shift_ended
+
+var active: bool = true
 var money: int = 1000
 var forbidden_archetype: int = 0
 
@@ -8,7 +11,8 @@ var forbidden_archetype: int = 0
 
 
 func _ready() -> void:
-	forbidden_archetype = randi() % 3
+	if is_multiplayer_authority():
+		forbidden_archetype = randi() % ClubData.ARCHETYPES.size()
 	_update_ui()
 
 
@@ -38,11 +42,21 @@ func on_bribe_taken(amount: int) -> void:
 
 
 func _change(amount: int, reason: String) -> void:
+	if not is_multiplayer_authority() or not active:
+		return
 	money += amount
 	print("[CASH] Причина: ", reason, " | Баланс: ", money)
 	_update_ui()
 
 
 func _update_ui() -> void:
-	rule_label.text = "ПРАВИЛО СМЕНЫ: НЕ ПУСКАТЬ " + ClubData.RULE_NAMES[forbidden_archetype]
+	rule_label.text = "ПРАВИЛО СМЕНЫ: НЕ ПУСКАТЬ " + ClubData.ARCHETYPES[forbidden_archetype].rule_name
 	money_label.text = "Касса: " + str(money) + " руб."
+
+
+func end_shift() -> void:
+	if not is_multiplayer_authority() or not active:
+		return
+	active = false
+	rule_label.text = "СМЕНА ОКОНЧЕНА"
+	shift_ended.emit()
