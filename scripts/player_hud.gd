@@ -1,10 +1,22 @@
 extends CanvasLayer
 
+const Style = preload("res://scripts/menu_style.gd")
+var dimmer: ColorRect
+var actions: VBoxContainer
+var settings_btn: Button
+var options: VBoxContainer
+var restart_btn: Button
+var pause_title: Label
+var resume_btn: Button
+var confirmation: ConfirmationDialog
 signal modal_opened
+var intermission: bool = false
 var _loaded: bool = false
 var frisk_label: Label
 var prompt_label: Label
 var pause_panel: PanelContainer
+var music_lbl: Label
+var sfx_lbl: Label
 var music_slider: HSlider
 var sfx_slider: HSlider
 var _inspected_npc: Node3D = null
@@ -46,7 +58,14 @@ func _setup_audio_buses() -> void:
 
 
 func _build_pause_menu() -> void:
+	layer = 10
+	dimmer = ColorRect.new()
+	dimmer.color = Color("090608ae")
+	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dimmer.hide()
+	add_child(dimmer)
 	pause_panel = PanelContainer.new()
+	pause_panel.add_theme_stylebox_override("panel",Style.box(Color("1d1719fa"),Color("b79054"),2))
 	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	pause_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pause_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -62,18 +81,30 @@ func _build_pause_menu() -> void:
 	pause_panel.add_child(margin)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
+	vbox.add_theme_constant_override("separation", 9)
 	margin.add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "НАСТРОЙКИ — КЛУБ «УБОЙНЫЙ»"
+	pause_title = title
+	title.text = "УБОЙНЫЙ    /    ПАУЗА"
+	title.add_theme_color_override("font_color",Color("ffd483"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(title)
 
-	var music_lbl: Label = Label.new()
+	actions = VBoxContainer.new()
+	actions.add_theme_constant_override("separation",9)
+	vbox.add_child(actions)
+	resume_btn = _pause_button(actions,"Продолжить    /    Esc",_toggle_pause_menu)
+	Style.decorate(resume_btn,true)
+	settings_btn = _pause_button(actions,"Настройки звука",_toggle_options)
+	options = VBoxContainer.new()
+	vbox.add_child(options)
+	options.add_theme_constant_override("separation",12)
+	options.hide()
+	music_lbl = Label.new()
 	music_lbl.text = "Громкость музыки:"
-	vbox.add_child(music_lbl)
+	options.add_child(music_lbl)
 
 	music_slider = HSlider.new()
 	music_slider.min_value = 0.0
@@ -81,11 +112,11 @@ func _build_pause_menu() -> void:
 	music_slider.step = 0.02
 	music_slider.value = 0.7
 	music_slider.value_changed.connect(_on_music_volume_changed)
-	vbox.add_child(music_slider)
+	options.add_child(music_slider)
 
-	var sfx_lbl: Label = Label.new()
+	sfx_lbl = Label.new()
 	sfx_lbl.text = "Громкость звуков:"
-	vbox.add_child(sfx_lbl)
+	options.add_child(sfx_lbl)
 
 	sfx_slider = HSlider.new()
 	sfx_slider.min_value = 0.0
@@ -93,24 +124,74 @@ func _build_pause_menu() -> void:
 	sfx_slider.step = 0.02
 	sfx_slider.value = 1.0
 	sfx_slider.value_changed.connect(_on_sfx_volume_changed)
-	vbox.add_child(sfx_slider)
+	options.add_child(sfx_slider)
+	_pause_button(options,"Назад",_toggle_options)
 
-	var resume_btn: Button = Button.new()
-	resume_btn.text = "Продолжить [ESC]"
-	resume_btn.pressed.connect(_toggle_pause_menu)
-	vbox.add_child(resume_btn)
+	restart_btn = _pause_button(actions,"Начать смену заново",_confirm.bind("restart"))
+	_pause_button(actions,"В главное меню",_confirm.bind("menu"))
+	_pause_button(actions,"Выйти из игры",_confirm.bind("quit"))
+	confirmation = ConfirmationDialog.new()
+	confirmation.title = "Завершить игру?"
+	confirmation.ok_button_text = "Да"
+	confirmation.cancel_button_text = "Отмена"
+	confirmation.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(confirmation)
 
+func _pause_button(parent: Container,text: String,action: Callable) -> Button:
+	var btn: Button = Button.new()
+	btn.text = text
+	btn.pressed.connect(action)
+	btn.custom_minimum_size.y = 38
+	Style.decorate(btn)
+	parent.add_child(btn)
+	return btn
+
+func _toggle_options() -> void:
+	_show_options(not options.visible)
+
+func _show_options(open: bool) -> void:
+	options.visible = open
+	actions.visible = not open
+	pause_title.text = "НАСТРОЙКИ ЗВУКА" if open else ("УБОЙНЫЙ    /    ПАУЗА" if multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "СЕТЬ   /   СМЕНА ИДЁТ")
+	pause_panel.reset_size()
+	if open:
+		music_slider.grab_focus()
+	else:
+		settings_btn.grab_focus()
+
+func _confirm(kind: String) -> void:
+	confirmation.dialog_text = "Текущая смена начнётся заново. Продолжить?" if multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "Вы покинете сетевую игру. Продолжить?"
+	for link: Dictionary in confirmation.confirmed.get_connections():
+		confirmation.confirmed.disconnect(link.callable)
+	confirmation.confirmed.connect(_leave.bind(kind),CONNECT_ONE_SHOT)
+	confirmation.popup_centered()
+
+func _leave(kind: String) -> void:
+	get_tree().paused = false
+	if kind == "quit":
+		get_tree().quit()
+		return
+	if kind == "restart":
+		get_tree().set_meta("restart_shift",true)
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	get_tree().reload_current_scene.call_deferred()
 
 func _toggle_pause_menu() -> void:
 	var show_menu: bool = not pause_panel.visible
 	if show_menu:
 		modal_opened.emit()
-	get_tree().paused = show_menu
+	get_tree().paused = show_menu and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	dimmer.visible = show_menu
 	pause_panel.visible = show_menu
+	if show_menu:
+		_show_options(false)
+		restart_btn.visible = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+		resume_btn.grab_focus()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if show_menu else Input.MOUSE_MODE_CAPTURED
 
 
 func _on_music_volume_changed(val: float) -> void:
+	music_lbl.text = "Музыка    %d%%" % roundi(val*100)
 	var idx: int = AudioServer.get_bus_index("Music")
 	if idx != -1:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(val, 0.0001)))
@@ -120,6 +201,7 @@ func _on_music_volume_changed(val: float) -> void:
 
 
 func _on_sfx_volume_changed(val: float) -> void:
+	sfx_lbl.text = "Звуки    %d%%" % roundi(val*100)
 	var sfx_idx: int = AudioServer.get_bus_index("SFX")
 	var db: float = linear_to_db(maxf(val, 0.0001))
 	if sfx_idx != -1:
@@ -264,13 +346,17 @@ func close_passport_ui() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func blocked() -> bool:
-	return passport_panel.visible or pause_panel.visible
+	return intermission or passport_panel.visible or pause_panel.visible
 
 func _input(event: InputEvent) -> void:
+	if intermission or confirmation.visible:
+		return
 	var cancel: bool = event.is_action_pressed("pause_menu")
 	var q: bool = event.is_action_pressed("passport")
 	if passport_panel.visible and (cancel or q):
 		close_passport_ui()
+	elif cancel and pause_panel.visible and options.visible:
+		_toggle_options()
 	elif cancel:
 		_toggle_pause_menu()
 	else:

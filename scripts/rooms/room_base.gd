@@ -86,12 +86,14 @@ func _add_sign(text: String, pos: Vector3) -> void:
 	lbl.pixel_size = 0.01
 	add_child(lbl)
 
-func _add_box(pos: Vector3, sz: Vector3, mat: Material, with_col: bool) -> void:
+func _add_box(pos: Vector3, sz: Vector3, mat: Material, with_col: bool, station: String = "") -> void:
 	var box: CSGBox3D = CSGBox3D.new()
 	box.position = pos
 	box.size = sz
 	box.material = mat
 	box.use_collision = with_col
+	if not station.is_empty():
+		box.add_to_group(station)
 	add_child(box)
 	
 func _make_glow_mat(col: Color, energy: float = 2.0) -> StandardMaterial3D:

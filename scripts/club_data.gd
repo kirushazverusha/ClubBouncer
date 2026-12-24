@@ -1,6 +1,7 @@
 class_name ClubData
 extends RefCounted
 
+const ENTRY_FEE: int = 500
 const Item: GDScript = preload("res://scripts/item_data.gd")
 const ITEMS: Dictionary[String, Item] = {
 	"kastet": preload("res://data/items/kastet.tres"),

@@ -1,7 +1,8 @@
 extends StaticBody3D
 
 # Бармен за стойкой: та же human-модель, что у гостей, но в белой рубашке с чёрным жилетом.
-# Пока просто стоит и дышит — действия добавятся позже.
+var pour: float = 0.0
+var arm: Node3D
 
 var _visual: Node3D = null
 var _vis_base_y: float = -0.9
@@ -23,6 +24,7 @@ func _ready() -> void:
 	human.rotation.y = -PI * 0.5  # лицом к залу (-X)
 	add_child(human)
 	_visual = human
+	arm = human.find_child("Arm_R",true,false) as Node3D
 
 	NpcAppearance._reparent_limb(human, "Hand_L", "Arm_L", Vector3(-0.02, -0.27, 0.0))
 	NpcAppearance._reparent_limb(human, "Hand_R", "Arm_R", Vector3(0.02, -0.27, 0.0))
@@ -74,5 +76,7 @@ func _process(delta: float) -> void:
 	if _visual == null:
 		return
 	# Лёгкое дыхание, пока просто стоит
+	if arm != null:
+		arm.rotation.x = -1.55 * pour
 	_phase += delta * 2.0
 	_visual.position.y = _vis_base_y + sin(_phase) * 0.015

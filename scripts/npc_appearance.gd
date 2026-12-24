@@ -5,7 +5,9 @@ const BASE_HUMAN: PackedScene = preload("res://assets/models/base_human.glb")
 
 static var _cloth_normal: NoiseTexture2D = null
 
-static func apply_random_look(npc: Node3D, archetype: int, female: bool) -> void:
+static func apply_random_look(npc: Node3D, archetype: int, female: bool, look: int = 0) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = look if look != 0 else randi()
 	var old_mesh: MeshInstance3D = npc.get_node_or_null("MeshInstance3D")
 	if old_mesh:
 		old_mesh.visible = false
@@ -28,7 +30,7 @@ static func apply_random_look(npc: Node3D, archetype: int, female: bool) -> void
 			eye.visible = false
 
 	var skin_tones: Array = [Color(0.92, 0.75, 0.62), Color(0.86, 0.66, 0.52), Color(0.78, 0.58, 0.44)]
-	var skin: Color = skin_tones.pick_random()
+	var skin: Color = skin_tones[rng.randi_range(0,skin_tones.size()-1)]
 	_paint_parts(human, ["Head", "Neck", "Ear_L", "Ear_R", "Nose", "Hand_L", "Hand_R"], skin, false)
 	_build_face(human, female)
 
@@ -36,42 +38,42 @@ static func apply_random_look(npc: Node3D, archetype: int, female: bool) -> void
 	var pants_mat: StandardMaterial3D
 	if female:
 		var fem_tops: Array = [Color(0.8, 0.3, 0.45), Color(0.55, 0.35, 0.65), Color(0.2, 0.55, 0.5), Color(0.85, 0.7, 0.2), Color(0.85, 0.85, 0.88)]
-		top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], fem_tops.pick_random(), true)
+		top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], fem_tops[rng.randi_range(0,fem_tops.size()-1)], true)
 		# Юбка вместо штанов, ноги — колготки или голые
-		pants_mat = _paint_parts(human, ["Pelvis", "Leg_L", "Leg_R"], Color(0.2, 0.18, 0.17) if randf() < 0.5 else skin, true)
+		pants_mat = _paint_parts(human, ["Pelvis", "Leg_L", "Leg_R"], Color(0.2, 0.18, 0.17) if rng.randf() < 0.5 else skin, true)
 		_paint_parts(human, ["Shoe_L", "Shoe_R"], Color(0.15, 0.1, 0.1), false)
 		_add_skirt(human, top_mat)
 	else:
 		match archetype:
 			0: # ГОПНИК (спортивки, олимпийка)
 				var track_colors: Array = [Color(0.12, 0.25, 0.6), Color(0.1, 0.1, 0.12), Color(0.45, 0.1, 0.15)]
-				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], track_colors.pick_random(), true)
+				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], track_colors[rng.randi_range(0,track_colors.size()-1)], true)
 				pants_mat = _paint_parts(human, ["Pelvis", "Leg_L", "Leg_R"], Color(0.08, 0.08, 0.1), true)
 				_paint_parts(human, ["Shoe_L", "Shoe_R"], Color(0.92, 0.92, 0.92), false)
 			1: # БРАТОК / МАЖОР (малиновый или тёмно-зелёный пиджак)
 				var jacket_colors: Array = [Color(0.68, 0.06, 0.24), Color(0.1, 0.32, 0.18), Color(0.12, 0.12, 0.14)]
-				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], jacket_colors.pick_random(), true)
+				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], jacket_colors[rng.randi_range(0,jacket_colors.size()-1)], true)
 				pants_mat = _paint_parts(human, ["Pelvis", "Leg_L", "Leg_R"], Color(0.06, 0.06, 0.08), true)
 			2: # ДУШНИЛА / БОТАНИК (вязаный свитер, брюки)
 				var sweater_colors: Array = [Color(0.2, 0.48, 0.44), Color(0.65, 0.52, 0.2), Color(0.35, 0.38, 0.45)]
-				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], sweater_colors.pick_random(), true)
+				top_mat = _paint_parts(human, ["Torso", "Shoulders", "Arm_L", "Arm_R"], sweater_colors[rng.randi_range(0,sweater_colors.size()-1)], true)
 				pants_mat = _paint_parts(human, ["Pelvis", "Leg_L", "Leg_R"], Color(0.28, 0.26, 0.24), true)
 	_add_body_joints(human, top_mat, pants_mat)
 
 	if female:
-		_build_hair_long(human)
-		if randf() < 0.35:
-			_build_glasses(human, randf() < 0.5)
+		_build_hair_long(human,rng)
+		if rng.randf() < 0.35:
+			_build_glasses(human, rng.randf() < 0.5)
 	else:
 		match archetype:
 			0:
-				_build_hair(human, true)
+				_build_hair(human,true,rng)
 			1:
-				_build_hair(human, false)
-				if randf() < 0.8:
+				_build_hair(human,false,rng)
+				if rng.randf() < 0.8:
 					_build_glasses(human, true)
 			2:
-				_build_hair(human, false)
+				_build_hair(human,false,rng)
 				_build_glasses(human, false)
 
 # Плоские «нарисованные» белки со зрачками и губы одной плашкой вровень с гранью лица
@@ -114,6 +116,7 @@ static func _add_skirt(human: Node3D, mat: StandardMaterial3D) -> void:
 	cyl.top_radius = 0.17
 	cyl.bottom_radius = 0.28
 	cyl.height = 0.4
+	skirt.name = "Skirt"
 	skirt.mesh = cyl
 	skirt.position = Vector3(0.0, 0.78, 0.0)
 	skirt.material_override = mat
@@ -205,8 +208,8 @@ static func _build_glasses(human: Node3D, dark: bool) -> void:
 	root.add_child(bridge)
 
 # Объёмная причёска поверх Head; spiky — волоски-ёжик торчком
-static func _build_hair(human: Node3D, spiky: bool) -> void:
-	var mat: StandardMaterial3D = _hair_mat()
+static func _build_hair(human: Node3D, spiky: bool, rng: RandomNumberGenerator = RandomNumberGenerator.new()) -> void:
+	var mat: StandardMaterial3D = _hair_mat(rng)
 	var hair: MeshInstance3D = MeshInstance3D.new()
 	hair.name = "Hair"
 	var s: SphereMesh = SphereMesh.new()
@@ -234,8 +237,8 @@ static func _build_hair(human: Node3D, spiky: bool) -> void:
 		human.add_child(spike)
 
 # Длинные волосы: шапка, полотно сзади до лопаток и пряди по бокам
-static func _build_hair_long(human: Node3D) -> void:
-	var mat: StandardMaterial3D = _hair_mat()
+static func _build_hair_long(human: Node3D, rng: RandomNumberGenerator) -> void:
+	var mat: StandardMaterial3D = _hair_mat(rng)
 	var cap: MeshInstance3D = MeshInstance3D.new()
 	var s: SphereMesh = SphereMesh.new()
 	s.radius = 0.16
@@ -261,9 +264,9 @@ static func _build_hair_long(human: Node3D) -> void:
 		strand.material_override = mat
 		human.add_child(strand)
 
-static func _hair_mat() -> StandardMaterial3D:
+static func _hair_mat(rng: RandomNumberGenerator) -> StandardMaterial3D:
 	var colors: Array = [Color(0.1, 0.07, 0.05), Color(0.24, 0.16, 0.07), Color(0.04, 0.035, 0.03), Color(0.42, 0.3, 0.14), Color(0.75, 0.6, 0.25)]
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = colors.pick_random()
+	mat.albedo_color = colors[rng.randi_range(0,colors.size()-1)]
 	mat.roughness = 0.95
 	return mat

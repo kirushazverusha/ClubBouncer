@@ -46,7 +46,7 @@ func _ready() -> void:
 	# Стол дежурного: пузатый монитор с зелёным экраном, лампа, рация, гранёный стакан, пепельница
 	var screen_mat: StandardMaterial3D = _make_glow_mat(Color(0.2, 0.8, 0.3), 1.6)
 	var green_shade: StandardMaterial3D = _make_mat(Color(0.15, 0.45, 0.2), 0.4, 0.0)
-	_add_box(Vector3(-9.35, 1.02, 6.5), Vector3(0.45, 0.42, 0.42), beige, true)
+	_add_box(Vector3(-9.35, 1.02, 6.5), Vector3(0.45, 0.42, 0.42), beige, true,"terminal")
 	_add_box(Vector3(-9.35, 1.04, 6.73), Vector3(0.34, 0.28, 0.02), screen_mat, false)
 	_add_box(Vector3(-8.5, 0.82, 6.2), Vector3(0.18, 0.04, 0.18), dark_plastic, false)
 	_add_box(Vector3(-8.5, 0.98, 6.2), Vector3(0.035, 0.3, 0.035), metal_gray, false)
@@ -71,10 +71,10 @@ func _ready() -> void:
 	add_child(ashtray)
 
 	# Продавленный дерматиновый диванчик у стены Z=2
-	_add_box(Vector3(-9.5, 0.25, 2.6), Vector3(1.9, 0.3, 0.75), derm, true)
-	_add_box(Vector3(-9.5, 0.62, 2.3), Vector3(1.9, 0.5, 0.16), derm, true)
-	_add_box(Vector3(-10.4, 0.42, 2.6), Vector3(0.16, 0.45, 0.75), derm, true)
-	_add_box(Vector3(-8.6, 0.42, 2.6), Vector3(0.16, 0.45, 0.75), derm, true)
+	_add_box(Vector3(-9.5, 0.25, 2.6), Vector3(1.9, 0.3, 0.75), derm, true,"sofa")
+	_add_box(Vector3(-9.5, 0.62, 2.3), Vector3(1.9, 0.5, 0.16), derm, true,"sofa")
+	_add_box(Vector3(-10.4, 0.42, 2.6), Vector3(0.16, 0.45, 0.75), derm, true,"sofa")
+	_add_box(Vector3(-8.6, 0.42, 2.6), Vector3(0.16, 0.45, 0.75), derm, true,"sofa")
 	_add_box(Vector3(-9.5, 0.43, 2.62), Vector3(0.9, 0.1, 0.62), _make_mat(Color(0.22, 0.11, 0.07), 0.4, 0.5), false)
 
 	# Стенд спецсредств у входа: щит + маркеры для будущего спавна снаряжения

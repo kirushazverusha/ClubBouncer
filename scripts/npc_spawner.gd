@@ -6,8 +6,9 @@ const NPC_SCENE: PackedScene = preload("res://scenes/npc.tscn")
 
 const QueueManager = preload("res://scripts/queue_manager.gd")
 @onready var line: QueueManager = $"../QueueManager"
+@onready var shift: Node = $"../ShiftManager"
+var serial: int = 0
 var _closed: bool = false
-var _spawn_timer: float = 0.0
 var _toilet_timer: float = 0.0
 var _photo_vp: SubViewport = null
 var _photo_cam: Camera3D = null
@@ -24,7 +25,7 @@ func _ready() -> void:
 	_photo_cam.far = 1.35
 	_photo_vp.add_child(_photo_cam)
 	if is_multiplayer_authority():
-		call_deferred("_spawn_npc")
+		shift.started.connect(restart)
 	else:
 		set_process(false)
 
@@ -65,9 +66,16 @@ func _capture_photo(target_npc: Node3D, is_fake: bool) -> void:
 	target_npc.passport_data["photo_tex"] = ImageTexture.create_from_image(img)
 
 func _process(delta: float) -> void:
-	_spawn_timer += delta
-	if _spawn_timer >= 7.0 and line.available():
-		_spawn_npc()
+	if not shift.active or not multiplayer.is_server():
+		return
+	var limit: int = shift.career.traffic()
+	var interval: float = 335.0 / limit
+	if shift.arrivals < limit and shift.DURATION - shift.remaining >= shift.arrivals * interval:
+		shift.arrivals += 1
+		if line.available():
+			_spawn_npc()
+		else:
+			shift.missed += 1
 	_toilet_timer += delta
 	if _toilet_timer >= 25.0:
 		_toilet_timer = 0.0
@@ -94,12 +102,14 @@ func _send_to_toilet() -> void:
 	print("[SPAWN] Гость отправлен в туалет")
 
 func _spawn_npc() -> void:
-	if not is_multiplayer_authority() or _closed or not _active(self) or not line.available():
+	if not multiplayer.is_server() or not shift.active or not is_multiplayer_authority() or _closed or not _active(self) or not line.available():
 		return
 	var npc: Node3D = NPC_SCENE.instantiate()
+	npc.shift = shift
+	serial += 1
+	npc.spawn_id = serial
 	get_parent().add_child(npc)
-	npc.global_position = Vector3(3.2, 1.5, -16.0)
-	_spawn_timer = 0.0
+	npc.global_position = Vector3(2.88, 1.5, -15.98)
 	line.enqueue(npc)
 	if npc.passport_data.get("has_passport", false):
 		_capture_photo(npc, npc.passport_data.get("fake_photo", false))
@@ -109,3 +119,9 @@ func stop_spawning() -> void:
 	_closed = true
 	set_process(false)
 	line.close()
+
+func restart() -> void:
+	_closed = false
+	_toilet_timer = 0.0
+	line.reopen()
+	set_process(true)

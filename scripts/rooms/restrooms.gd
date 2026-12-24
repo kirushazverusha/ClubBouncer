@@ -1,7 +1,7 @@
 extends "res://scripts/rooms/room_base.gd"
 
 
-func _toilet_wall_panel(fixed: float, axis: String, segs: Array, tile: StandardMaterial3D, upper: StandardMaterial3D) -> void:
+func _toilet_wall_panel(fixed: float, axis: String, segs: Array, tile: Material, upper: StandardMaterial3D) -> void:
 	for seg: Array in segs:
 		var c: float = seg[0]
 		var l: float = seg[1]
@@ -14,26 +14,12 @@ func _toilet_wall_panel(fixed: float, axis: String, segs: Array, tile: StandardM
 
 # Интерьер санузлов Ж и М: советский кафель, диспенсеры, сушилки, вёдра, плафоны
 func _ready() -> void:
-	# Мелкая кафельная плитка: частый процедурный шум как normal map
-	var tile_noise: FastNoiseLite = FastNoiseLite.new()
-	tile_noise.frequency = 1.1
-	var tile_bump: NoiseTexture2D = NoiseTexture2D.new()
-	tile_bump.width = 256
-	tile_bump.height = 256
-	tile_bump.as_normal_map = true
-	tile_bump.bump_strength = 1.6
-	tile_bump.noise = tile_noise
-	var tile: StandardMaterial3D = StandardMaterial3D.new()
-	tile.albedo_color = Color(0.84, 0.88, 0.9)
-	tile.roughness = 0.2
-	tile.normal_enabled = true
-	tile.normal_texture = tile_bump
-	var tile_upper: StandardMaterial3D = _make_mat(Color(0.8, 0.8, 0.76), 0.9, 1.0)
-	var tile_floor: StandardMaterial3D = StandardMaterial3D.new()
-	tile_floor.albedo_color = Color(0.72, 0.76, 0.78)
-	tile_floor.roughness = 0.35
-	tile_floor.normal_enabled = true
-	tile_floor.normal_texture = tile_bump
+	var tile: ShaderMaterial = ShaderMaterial.new()
+	tile.shader = preload("res://scripts/rooms/worn_tile.gdshader")
+	var tile_upper: StandardMaterial3D = _finish("plaster",1.35,0.98,Color("928d71"))
+	var tile_floor: ShaderMaterial = tile.duplicate() as ShaderMaterial
+	tile_floor.set_shader_parameter("size_m",0.25)
+	tile_floor.set_shader_parameter("glaze",Color("554e43"))
 
 	# Полы в плитку
 	_add_box(Vector3(9.0, 0.012, 4.25), Vector3(5.5, 0.02, 4.1), tile_floor, false)
@@ -82,6 +68,6 @@ func _ready() -> void:
 	add_child(bin_m)
 
 	# Тёплые тусклые плафоны над санузлами
-	var plafond_mat: StandardMaterial3D = _make_glow_mat(Color(1.0, 0.88, 0.65), 1.4)
+	var plafond_mat: StandardMaterial3D = _make_glow_mat(Color(1.0, 0.85, 0.55), 0.65)
 	for pz: float in [4.2, 8.7]:
 		_add_box(Vector3(9.0, 4.42, pz), Vector3(0.34, 0.1, 0.34), plafond_mat, false)

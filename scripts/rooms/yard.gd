@@ -10,18 +10,18 @@ func _ready() -> void:
 
 	# Курилка 90-х: X -6..6, Z 20..28, передняя стена — задняя стена зала
 	_add_box(Vector3(0, -0.25, 24.2), Vector3(12.0, 0.5, 8.0), asphalt, true)
-	_add_box(Vector3(-6.2, 1.9, 24.2), Vector3(0.4, 3.8, 8.4), brick, true)
-	_add_box(Vector3(6.2, 1.9, 24.2), Vector3(0.4, 3.8, 8.4), brick, true)
-	_add_box(Vector3(0, 1.9, 28.2), Vector3(12.8, 3.8, 0.4), brick, true)
+	_add_box(Vector3(-6.2, 1.2, 24.2), Vector3(0.4, 2.4, 8.4), brick, true)
+	_add_box(Vector3(6.2, 1.2, 24.2), Vector3(0.4, 2.4, 8.4), brick, true)
+	_add_box(Vector3(0, 1.2, 28.2), Vector3(12.8, 2.4, 0.4), brick, true)
 
 	# Тусклый фонарь на задней стене
 	var lamp: OmniLight3D = OmniLight3D.new()
-	lamp.position = Vector3(0, 3.3, 27.6)
+	lamp.position = Vector3(0, 2.0, 27.6)
 	lamp.light_color = Color(1.0, 0.8, 0.5)
 	lamp.omni_range = 13.0
 	lamp.light_energy = 1.1
 	add_child(lamp)
-	_add_box(Vector3(0, 3.4, 27.9), Vector3(0.3, 0.15, 0.3), dark_metal, false)
+	_add_box(Vector3(0, 2.1, 27.9), Vector3(0.3, 0.15, 0.3), dark_metal, false)
 
 	# Ржавая бочка с тлеющими углями
 	var barrel: CSGCylinder3D = CSGCylinder3D.new()

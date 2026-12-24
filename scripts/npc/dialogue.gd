@@ -42,14 +42,21 @@ func react_to_voice(phrase: String) -> void:
 		return
 	phrase = phrase.to_lower()
 	if not guest.bribe_accepted and guest._is_illegal() and guest.is_frisked and _contains(phrase, ["давай", "гони", "бабки", "деньги", "договорились", "взятк"]):
-		if not guest._approve_entry():
+		var price: int = guest.bribe_price()
+		if guest.wallet < guest.fee + price:
+			speak("На билет тогда не хватит!")
 			return
+		if not guest._approve_entry() or not guest.try_pay(price):
+			return
+		guest.bribe_slot = guest.shift.actor
 		guest.bribe_accepted = true
-		guest.bribe_taken.emit(ClubData.ITEMS[guest.item_id].bribe)
+		guest.bribe_taken.emit(price)
 		speak(ClubData.BRIBE_LINE)
 	elif _contains(phrase, ["выйди", "вон", "уходи", "пошел", "пошёл", "вали", "нахуй", "бля"]):
 		guest.is_inside_vestibule = false
-		if randf() < guest.profile.aggression:
+		if guest.minor() or guest._is_illegal() or guest.archetype == guest.shift.forbidden_archetype:
+			guest.refused = true
+		if guest.state != State.ANGRY and randf() < guest.profile.aggression:
 			guest._set_state(State.ANGRY)
 			guest._leave_queue()
 			speak(ClubData.line(guest.profile.angry_lines))

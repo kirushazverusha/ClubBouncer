@@ -30,7 +30,7 @@ func _go_backyard() -> void:
 	# К бочке или лавочке во дворе
 	var spot: Vector3 = Vector3(-2.2, 1.0, 23.8) if randf() < 0.5 else Vector3(2.8, 1.0, 24.4)
 	spot += Vector3(randf_range(-0.5, 0.5), 0.0, randf_range(-0.5, 0.5))
-	guest._yard_path = [Vector3(3.6, 1.0, 19.3), Vector3(3.6, 1.0, 21.2), spot]
+	guest._yard_path.assign([Vector3(3.6, 1.0, 19.3), Vector3(3.6, 1.0, 21.2), spot])
 	guest._yard_timer = randf_range(12.0, 15.0)
 	guest._yard_chat_timer = randf_range(1.0, 3.0)
 	guest._set_state(State.BACKYARD)
@@ -38,8 +38,8 @@ func _go_backyard() -> void:
 
 func _backyard_count() -> int:
 	var count: int = 0
-	for node: Node in guest.get_parent().get_children():
-		if node != guest and is_instance_valid(node) and "state" in node and node.state == node.State.BACKYARD:
+	for node: Node in guest.get_tree().get_nodes_in_group("npc"):
+		if node != guest and is_instance_valid(node) and not node.is_queued_for_deletion() and node.state == node.State.BACKYARD:
 			count += 1
 	return count
 
@@ -92,5 +92,7 @@ func _move_to(target: Vector3, spd: float) -> void:
 	var dir: Vector3 = target - guest.global_position
 	dir.y = 0.0
 	dir = dir.normalized()
+	if guest.drunk >= 2:
+		dir = dir.rotated(Vector3.UP, 0.24 * sin(Time.get_ticks_msec() * 0.005))
 	guest.linear_velocity.x = dir.x * spd
 	guest.linear_velocity.z = dir.z * spd

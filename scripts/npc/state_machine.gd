@@ -5,7 +5,7 @@ var guest: RigidBody3D
 func _init(body: RigidBody3D) -> void:
 	guest = body
 
-enum State { ENTERING, TAMBOUR, PASSED, DANCING, ANGRY, LEAVING, TOILET, BACKYARD }
+enum State { ENTERING, TAMBOUR, PASSED, DANCING, ANGRY, LEAVING, TOILET, BACKYARD, BAR }
 
 func tick(delta: float) -> void:
 	if guest.in_toilet:
@@ -51,11 +51,11 @@ func tick(delta: float) -> void:
 					var stop_at_target: bool = false
 					if guest.global_position.x >= 1.6:
 						if guest.global_position.z < -6.1:
-							target = Vector3(3.2, 1.0, -5.8)
+							target = Vector3(2.88, 1.0, -5.8)
 						elif guest.movement._gate_open():
 							target = Vector3(1.0, 1.0, -5.8)
 						else:
-							target = Vector3(3.2, 1.0, -5.8)
+							target = Vector3(2.88, 1.0, -5.8)
 							stop_at_target = true
 					elif guest.global_position.z >= -4.5:
 						target = Vector3(0, 1.0, -2.9)
@@ -64,7 +64,13 @@ func tick(delta: float) -> void:
 						guest.linear_velocity.z = 0.0
 					else:
 						guest.movement._move_to(target, 2.0)
+			State.BAR:
+				return
 			State.PASSED:
+				if guest.shift.inside() >= guest.shift.capacity() or guest.shift.floor_full():
+					guest.speak("Мест нет!")
+					_set_state(State.LEAVING)
+					return
 				if guest.movement._auto_door("door_hall", Vector3(0, 1, 2.0)):
 					guest.linear_velocity.x = 0.0
 					guest.linear_velocity.z = 0.0
@@ -77,6 +83,12 @@ func tick(delta: float) -> void:
 						wp = Vector3(0, 1.0, 2.7)
 					guest.movement._move_to(wp, 3.0)
 				if guest.global_position.z >= 2.4 and not guest._has_entered_club:
+					if not guest.try_pay(guest.fee):
+						guest.speak("Не хватает на вход, я домой.")
+						_set_state(State.LEAVING)
+						return
+					if guest.fee >= 1500 and guest.shift.has_upgrade("vip"):
+						guest.dance_spot = Vector3(-4.45,1,randf_range(17.2,18.9))
 					guest._has_entered_club = true
 					guest.is_inside_vestibule = false
 					print("[NPC] Прошёл на танцпол | Позиция: ", guest.global_position)
@@ -116,13 +128,15 @@ func tick(delta: float) -> void:
 						guest._yard_chat_timer = randf_range(3.0, 5.0)
 						guest.speak(ClubData.line(guest.profile.greetings))
 					if guest._yard_timer <= 0.0:
-						guest._yard_path = [Vector3(3.6, 1.0, 20.8), Vector3(3.6, 1.0, 19.0)]
+						guest._yard_path.assign([Vector3(3.6, 1.0, 20.8), Vector3(3.6, 1.0, 19.0)])
 				else:
 					_set_state(State.DANCING)
 			State.TOILET:
 				guest.movement._walk_to_toilet()
 			State.ANGRY:
-				if not guest._toilet_path.is_empty():
+				if guest.drunk >= 4 and guest.conflict > 0:
+					guest.linear_velocity = Vector3.ZERO
+				elif not guest._toilet_path.is_empty():
 					guest.movement._open_toilet_doors()
 					if guest.global_position.distance_to(guest._toilet_path[0]) < 0.6:
 						guest._toilet_path.pop_front()
@@ -131,20 +145,35 @@ func tick(delta: float) -> void:
 				else:
 					guest.movement._move_to(Vector3(0, 1, 0.5), 4.5)
 			State.LEAVING:
-				if guest.global_position.x > 2.4 and guest.global_position.z < -5.0:
-					guest.movement._move_to(Vector3(3.2, 1, -18.5), 3.0)
+				if not guest.exit_path.is_empty():
+					var waypoint: Vector3 = guest.exit_path.front()
+					if guest.global_position.distance_to(waypoint) < 0.48:
+						guest.exit_path.pop_front()
+					else:
+						guest.movement._move_to(waypoint,3.0)
+				elif guest.global_position.z > 1.0:
+					var hall: Node = guest.get_tree().get_first_node_in_group("door_hall")
+					if hall != null and guest.global_position.z < 4:
+						hall.open()
+					var align: bool = guest.global_position.z > 3.3 or (guest.global_position.z > 2.2 and absf(guest.global_position.x) > 0.22)
+					guest.movement._move_to(Vector3(0,1,3.0 if align else 0.6),3.0)
+				elif guest.global_position.x > 2.4 and guest.global_position.z < -5.0:
+					# Возвращаемся по внешней стороне ограждения, не навстречу очереди.
+					var back_z: float = guest.global_position.z if guest.global_position.x < 3.5 else -18.5
+					guest.movement._move_to(Vector3(3.62, 1, back_z), 3.0)
 				elif guest.global_position.z > -5.0:
 					var street: Node = guest.get_tree().get_first_node_in_group("door_street")
 					if street != null and guest.global_position.z < -2.5:
 						street.open()
-					guest.movement._move_to(Vector3(0, 1, -5.2), 3.0)
+					var center: bool = guest.global_position.z > -3.9 and absf(guest.global_position.x) > 0.22
+					guest.movement._move_to(Vector3(0,1,-3.1 if center else -5.2),3.0)
 				else:
 					guest.movement._move_to(Vector3(0, 1, -18.5), 3.0)
 
 	var far_out: bool = guest.global_position.y < -1.5 or guest.global_position.z < -16.5 or (guest.global_position.z < -4.0 and (guest.global_position.x < -5.0 or guest.global_position.x > 5.0))
-	if guest.stun_timer > 0.0 and far_out and (not guest._has_entered_club or guest.is_toilet_violator):
+	if guest.stun_timer > 0.0 and far_out and (not guest._has_entered_club or guest.is_toilet_violator or guest.drunk >= 3):
 		print("[NPC] Выброшен на улицу | Позиция: ", guest.global_position)
-		guest.thrown_out.emit(guest.archetype, guest._is_illegal(), guest.is_toilet_violator)
+		guest.thrown_out.emit(guest.archetype, guest._is_illegal(), guest.is_toilet_violator or guest.drunk >= 3)
 		guest.queue_free()
 	elif guest.state == State.LEAVING and not guest.is_grabbed and guest.global_position.z < -16.5:
 		guest.queue_free()
@@ -154,5 +183,9 @@ func tick(delta: float) -> void:
 func _set_state(new_state: State) -> void:
 	if guest.state == State.TAMBOUR and new_state != State.TAMBOUR and is_instance_valid(guest.line_manager):
 		guest.line_manager.release(guest)
+	if guest.state == State.LEAVING and new_state == State.LEAVING:
+		return
+	if new_state == State.LEAVING and guest.refused and not guest._has_entered_club:
+		guest.shift.reward(guest)
 	guest.state = new_state
 	print("[NPC] Смена состояния: ", State.keys()[guest.state], " | Позиция: ", guest.global_position)

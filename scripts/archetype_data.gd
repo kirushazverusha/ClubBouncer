@@ -8,3 +8,6 @@ extends Resource
 @export var angry_lines: PackedStringArray
 @export var leave_lines: PackedStringArray
 @export var passport_lines: PackedStringArray
+
+@export var wallet_min: int = 700
+@export var wallet_max: int = 1500

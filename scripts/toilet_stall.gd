@@ -13,12 +13,13 @@ func _ready() -> void:
 	add_to_group("toilet_stall")
 
 	var white_panel: StandardMaterial3D = StandardMaterial3D.new()
-	white_panel.albedo_color = Color(0.86, 0.87, 0.89)
+	white_panel.albedo_color = Color("787265")
 	white_panel.roughness = 0.4
 
 	var mint_door: StandardMaterial3D = StandardMaterial3D.new()
-	mint_door.albedo_color = Color(0.45, 0.68, 0.62)
-	mint_door.roughness = 0.45
+	mint_door.albedo_color = Color("466258")
+	mint_door.roughness = 0.88
+	mint_door.albedo_texture = preload("res://assets/textures/plaster.png")
 
 	var chrome: StandardMaterial3D = StandardMaterial3D.new()
 	chrome.albedo_color = Color(0.75, 0.78, 0.82)
@@ -112,7 +113,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if is_occupied and (not is_instance_valid(_violator) or _violator.is_queued_for_deletion()):
+	if multiplayer.is_server() and is_occupied and (not is_instance_valid(_violator) or _violator.is_queued_for_deletion()):
 		release()
 
 

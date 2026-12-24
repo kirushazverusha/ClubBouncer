@@ -32,7 +32,7 @@ func _ready() -> void:
 	_player.unit_size = 20.0
 	add_child(_player)
 	_player.finished.connect(_on_track_finished)
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--silent-test"):
 		_scan_music()
 		_play_next()
 
@@ -188,3 +188,7 @@ func speak(phrase: String) -> void:
 	if cam != null:
 		vol = clamp(int(100.0 - global_position.distance_to(cam.global_position) * 6.0), 30, 100)
 	DisplayServer.tts_speak(phrase, voices[0], vol, 0.9, 1.0)
+
+func set_night(enabled: bool) -> void:
+	_player.stream_paused = not enabled
+	set_process(enabled)

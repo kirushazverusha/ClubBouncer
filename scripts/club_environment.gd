@@ -16,6 +16,7 @@ const ROOMS: Array[GDScript] = [
 ]
 
 func _ready() -> void:
+	add_to_group("night_lights")
 	_setup_world_env()
 	for builder: GDScript in ROOMS:
 		var room: Node3D = builder.new()
@@ -104,15 +105,15 @@ func _setup_lights() -> void:
 	_red_light = OmniLight3D.new()
 	_red_light.position = Vector3(-3.0, 3.8, 10.5)
 	_red_light.light_color = Color(1.0, 0.12, 0.25)
-	_red_light.omni_range = 16.0
-	_red_light.light_energy = 3.5
+	_red_light.omni_range = 9.5
+	_red_light.light_energy = 1.85
 	add_child(_red_light)
 
 	_blue_light = OmniLight3D.new()
 	_blue_light.position = Vector3(3.0, 3.8, 10.5)
 	_blue_light.light_color = Color(0.15, 0.45, 1.0)
-	_blue_light.omni_range = 16.0
-	_blue_light.light_energy = 3.5
+	_blue_light.omni_range = 9.5
+	_blue_light.light_energy = 1.85
 	_blue_light.visible = false
 	add_child(_blue_light)
 	
@@ -121,7 +122,10 @@ func _setup_lights() -> void:
 		l.position = pos_l
 		l.light_color = Color(1.0, 0.92, 0.82)
 		l.omni_range = 9.0
-		l.light_energy = 2.2
+		l.light_energy = 1.65 if pos_l.z > 11 else 0.78
+		if pos_l.z < 11:
+			l.light_color = Color("d9d49e")
+			l.omni_range = 5.6
 		add_child(l)
 
 	# Свет в кабинете босса (в подсобке — своя тусклая лампа дневного света)
@@ -153,3 +157,8 @@ func _add_textured_plane(pos: Vector3, rot_deg: Vector3, sz: Vector2, tex_path: 
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	quad.material_override = mat
 	add_child(quad)
+
+func set_night(enabled: bool) -> void:
+	set_process(enabled)
+	_red_light.visible = enabled
+	_blue_light.visible = false
